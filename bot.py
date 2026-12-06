@@ -1,6 +1,10 @@
-import re
+import telebot
 import json
 import os
+
+TOKEN = os.environ.get("BOT_TOKEN")
+
+bot = telebot.TeleBot(TOKEN)
 
 DATA_FILE = "totaal.json"
 
@@ -16,30 +20,35 @@ def save_total(total):
 
 total = load_total()
 
-def process_message(message):
+@bot.message_handler(func=lambda message: True)
+def handle_message(message):
     global total
 
-    message = message.strip()
+    text = message.text.strip()
 
-    if message == "/totaal":
-        return f"Totaal: {total}"
+    if text == "/totaal":
+        bot.reply_to(message, f"Totaal: {total}")
+        return
 
-    if message == "/reset":
+    if text == "/reset":
         total = 0
         save_total(total)
-        return "Teller teruggezet naar 0."
+        bot.reply_to(message, "Teller teruggezet naar 0.")
+        return
 
-    if re.fullmatch(r"[+-]\d+(?:[.,]\d{1,2})?", message):
-        amount = float(message[1:].replace(",", "."))
-
-        if message.startswith("+"):
-            total += amount
+    try:
+        if text.startswith("+"):
+            total += float(text[1:].replace(",", "."))
+        elif text.startswith("-"):
+            total -= float(text[1:].replace(",", "."))
         else:
-            total -= amount
+            return
 
         save_total(total)
-        return f"Totaal: {total:g}"
+        bot.reply_to(message, f"Totaal: {total:g}")
 
-    return None
+    except ValueError:
+        pass
 
-print("Signal teller gestart!")
+print("Bot is online!")
+bot.infinity_polling()
